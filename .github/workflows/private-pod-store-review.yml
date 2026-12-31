@@ -1,0 +1,66 @@
+name: Blue Ant Private POD-Store Review
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "POD-Store branch, tag, or commit to review"
+        required: true
+        default: "main"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: private-pod-store-review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    name: Read-only specialist review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out Blue Ant
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify scoped private-repository token exists
+        env:
+          PRIVATE_REPO_TOKEN: ${{ secrets.CARTMITRA_POD_STORE_READ_TOKEN }}
+        run: |
+          if [ -z "$PRIVATE_REPO_TOKEN" ]; then
+            echo "::error::Add CARTMITRA_POD_STORE_READ_TOKEN as a repository Actions secret. Use a fine-grained token restricted to r30796106-collab/POD-Store with Contents: read only."
+            exit 1
+          fi
+
+      - name: Check out private POD-Store target
+        uses: actions/checkout@v4
+        with:
+          repository: r30796106-collab/POD-Store
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.CARTMITRA_POD_STORE_READ_TOKEN }}
+          path: target-repo
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Blue Ant
+        run: python -m pip install -e ".[dev]"
+
+      - name: Run read-only review
+        run: blue-ant-review --repo target-repo --output blue-ant-private-pod-store-review.json
+
+      - name: Upload review report
+        if: always() && hashFiles('blue-ant-private-pod-store-review.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: blue-ant-private-pod-store-review
+          path: blue-ant-private-pod-store-review.json
+          if-no-files-found: error
+          retention-days: 14
