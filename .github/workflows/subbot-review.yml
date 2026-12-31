@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       target_repository:
-        description: Public repository to inspect (owner/name); defaults to this repository
+        description: Repository in r30796106-collab to inspect (public or private); defaults to this repository
         required: false
         type: string
       target_ref:
@@ -26,19 +26,20 @@ jobs:
         env:
           TARGET_REPOSITORY: ${{ inputs.target_repository }}
         run: |
-          if [ -n "$TARGET_REPOSITORY" ] && ! printf '%s' "$TARGET_REPOSITORY" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'; then
-            echo "target_repository must use owner/name format"
+          if [ -n "$TARGET_REPOSITORY" ] && ! printf '%s' "$TARGET_REPOSITORY" | grep -Eq '^r30796106-collab/[A-Za-z0-9_.-]+$'; then
+            echo "target_repository must be a repository owned by r30796106-collab (owner/name)"
             exit 1
           fi
       - name: Checkout Blue Ant worker
         uses: actions/checkout@v4
         with:
           path: blue-ant
-      - name: Checkout target repository
+      - name: Checkout target repository (read-only; supports private repos)
         uses: actions/checkout@v4
         with:
           repository: ${{ inputs.target_repository || github.repository }}
           ref: ${{ inputs.target_ref || github.event.repository.default_branch }}
+          token: ${{ secrets.BLUE_ANT_WORKER_TOKEN || github.token }}
           path: target
           persist-credentials: false
       - name: Set up Python
