@@ -55,11 +55,12 @@ jobs:
           print("max_cycles=" + str(command["max_cycles"]))
           PY
 
-      - name: Checkout target repository read-only
+      - name: Checkout target repository (read-only; supports private repos)
         uses: actions/checkout@v4
         with:
           repository: ${{ steps.command.outputs.repository }}
           ref: ${{ steps.command.outputs.ref }}
+          token: ${{ secrets.BLUE_ANT_WORKER_TOKEN || github.token }}
           path: target
           persist-credentials: false
 
